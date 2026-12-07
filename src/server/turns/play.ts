@@ -6,7 +6,7 @@ import {
   TURN_GRACE_SECONDS,
   TURNS_PER_DAY,
 } from "@/constants/game";
-import { drawingToJson, isDrawingData } from "@/server/drawings/validation";
+import { packDrawing, unpackDrawing } from "@/server/drawings/storage";
 import { isLocalDebugEnabled } from "@/server/shared/development-only";
 import { GameError } from "@/server/shared/error";
 import { getSupabaseAdminClient } from "@/server/shared/supabase";
@@ -142,14 +142,15 @@ async function describeTurn(
   if (row.drawing_id !== null) {
     const { data, error } = await client
       .from("drawings")
-      .select("strokes")
+      .select("strokes, strokes_packed")
       .eq("id", row.drawing_id)
       .single();
     check(error);
-    if (!isDrawingData(data!.strokes)) {
+    const drawing = unpackDrawing(data!);
+    if (!drawing) {
       throw new Error(`Drawing ${row.drawing_id} has invalid strokes.`);
     }
-    return { ...base, task: "guess", drawing: data!.strokes };
+    return { ...base, task: "guess", drawing };
   }
 
   const { data, error } = await client
@@ -342,7 +343,7 @@ export async function submitTurn(
           player_id: playerId,
           // ponytail: visible straight away until drawing moderation sets pending.
           status: "visible",
-          strokes: drawingToJson(submission.drawing),
+          strokes_packed: packDrawing(submission.drawing),
         });
 
   if (insertError) {
