@@ -80,6 +80,7 @@ export type Database = {
           id: string;
           initial_prompt: string;
           opened_at: string | null;
+          picked: boolean;
           status: string;
         };
         ComputedFields: never;
@@ -90,6 +91,7 @@ export type Database = {
           id?: string;
           initial_prompt: string;
           opened_at?: string | null;
+          picked?: boolean;
           status?: string;
         };
         Update: {
@@ -99,6 +101,7 @@ export type Database = {
           id?: string;
           initial_prompt?: string;
           opened_at?: string | null;
+          picked?: boolean;
           status?: string;
         };
         Relationships: [];
@@ -280,6 +283,15 @@ export type Database = {
           head_id: number;
           similarity: number;
         }[];
+      };
+      pick_default_games: { Args: { today: string }; Returns: undefined };
+      pick_game: {
+        Args: { game_id: string; today: string };
+        Returns: undefined;
+      };
+      roll_over_days: {
+        Args: { kept_past_days: number; today: string };
+        Returns: undefined;
       };
     };
     Enums: {

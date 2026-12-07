@@ -80,7 +80,7 @@ db-migration: ## Create an empty timestamped migration: make db-migration name=a
 	$(SUPABASE) migration new $(name)
 
 db-types: ## Regenerate src/types/database.ts from the local database
-	$(SUPABASE) gen types typescript --schema public > src/types/database.ts
+	$(SUPABASE) gen types typescript --local --schema public > src/types/database.ts
 	npm exec -- prettier --write src/types/database.ts
 
 db-check: ## CI: apply every migration to a fresh database and check the types match

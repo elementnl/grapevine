@@ -3,24 +3,37 @@ import { Suspense } from "react";
 
 import { TreeCanvas } from "@/components/TreeCanvas";
 import { layoutTree } from "@/components/tree-layout";
-import { isGameDate } from "@/server/days/setup-validation";
-import { getGame, getLatestGame } from "@/server/turns/turns";
+import { isGameId } from "@/server/admin/admin-validation";
+import { getAdminUser } from "@/server/auth/admin";
+import { getGame, getLatestFrozenGame } from "@/server/turns/turns";
 
-// ?date= opens a specific game; otherwise the live or latest finished one.
+// Players only ever see a finished tree; today's grows out of sight. Admins
+// can open any game with ?game=<id>.
+async function findGame(gameId: string | string[] | undefined) {
+  if (!isGameId(gameId)) {
+    return getLatestFrozenGame();
+  }
+  const game = await getGame(gameId);
+  if (game?.status === "frozen" || (game && (await getAdminUser()))) {
+    return game;
+  }
+  return null;
+}
+
 async function Tree({
   searchParams,
 }: {
   searchParams: PageProps<"/tree">["searchParams"];
 }) {
-  const { date } = await searchParams;
-  const game = isGameDate(date) ? await getGame(date) : await getLatestGame();
+  const { game: gameId } = await searchParams;
+  const game = await findGame(gameId);
   if (!game) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-        <h1 className="font-hand text-4xl font-bold">Nothing growing yet</h1>
+        <h1 className="font-hand text-4xl font-bold">Nothing to see yet</h1>
         <p className="max-w-sm text-ink-muted">
-          The tree appears once someone starts a game and draws the first
-          picture.
+          Each day&apos;s tree opens here at midnight Eastern, once the day is
+          over. Come back tomorrow to see where today&apos;s drawings went.
         </p>
         <Link className="btn" href="/">
           Back to the game

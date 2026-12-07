@@ -4,9 +4,17 @@ import { io } from "next/cache";
 
 import type { AdminAction } from "@/server/admin/admin-validation";
 import { requireAdmin } from "@/server/auth/admin";
+import {
+  createGame,
+  deleteGame,
+  endGame,
+  pickGame,
+  renameGame,
+  setGameDate,
+} from "@/server/admin/games";
 import { getDebugPlayerSlot } from "@/server/players/player";
-import { GameError } from "@/server/shared/error";
 import { getSupabaseAdminClient } from "@/server/shared/supabase";
+import { getLiveDay } from "@/server/turns/turns";
 import type { GameSummary, PlayerSummary } from "@/types/admin";
 import type { GameStatus } from "@/types/game";
 
@@ -31,8 +39,8 @@ function countBy<T>(rows: T[], key: (row: T) => string | null) {
 async function nodeOwners() {
   const client = getSupabaseAdminClient();
   const [drawings, guesses] = await Promise.all([
-    client.from("drawings").select("day, player_id"),
-    client.from("guesses").select("day, player_id"),
+    client.from("drawings").select("day_id, player_id"),
+    client.from("guesses").select("day_id, player_id"),
   ]);
   check(drawings.error);
   check(guesses.error);
@@ -42,25 +50,34 @@ async function nodeOwners() {
 export async function listGames(): Promise<GameSummary[]> {
   await io();
   await requireAdmin();
+  // Rolls the days over first, so the list never shows yesterday as live.
+  await getLiveDay();
   const client = getSupabaseAdminClient();
-  const [{ data: days, error }, owners] = await Promise.all([
+  const [{ data: days, error }, owners, turns] = await Promise.all([
     client
       .from("days")
-      .select("date, initial_prompt, status, created_at")
-      .order("date", { ascending: false }),
+      .select("id, date, initial_prompt, status, picked, created_at")
+      .order("date", { ascending: false })
+      .order("created_at", { ascending: true }),
     nodeOwners(),
+    client.from("assignments").select("day_id"),
   ]);
   check(error);
+  check(turns.error);
 
-  const drawings = countBy(owners.drawings, (row) => row.day);
-  const guesses = countBy(owners.guesses, (row) => row.day);
+  const drawings = countBy(owners.drawings, (row) => row.day_id);
+  const guesses = countBy(owners.guesses, (row) => row.day_id);
+  const played = countBy(turns.data ?? [], (row) => row.day_id);
   return (days ?? []).map((day) => ({
+    id: day.id,
     date: day.date,
     prompt: day.initial_prompt,
     // days.status is text with a check constraint, so it is always a GameStatus.
     status: day.status as GameStatus,
-    drawings: drawings.get(day.date) ?? 0,
-    guesses: guesses.get(day.date) ?? 0,
+    picked: day.picked,
+    played: played.has(day.id),
+    drawings: drawings.get(day.id) ?? 0,
+    guesses: guesses.get(day.id) ?? 0,
     createdAt: day.created_at,
   }));
 }
@@ -89,65 +106,37 @@ export async function listPlayers(): Promise<PlayerSummary[]> {
   }));
 }
 
-async function setGameStatus(date: string, status: "live" | "frozen") {
-  const client = getSupabaseAdminClient();
-  const now = new Date().toISOString();
-
-  if (status === "frozen") {
-    const { error } = await client
-      .from("days")
-      .update({ status: "frozen", frozen_at: now })
-      .eq("date", date);
-    check(error);
-    return;
-  }
-
-  // Only one game can be live, so going live ends whatever else is.
-  const { error: freezeError } = await client
-    .from("days")
-    .update({ status: "frozen", frozen_at: now })
-    .eq("status", "live")
-    .neq("date", date);
-  check(freezeError);
-
-  const { data, error } = await client
-    .from("days")
-    .update({ status: "live", frozen_at: null, opened_at: now })
-    .eq("date", date)
-    .select("date")
-    .maybeSingle();
-  check(error);
-  if (!data) {
-    throw new GameError("That game no longer exists.", 404, "not_found");
-  }
-}
-
 export async function runAdminAction(
   action: AdminAction,
-): Promise<{ ok: true }> {
+  playerId: string,
+): Promise<{ ok: true; id?: string }> {
   const client = getSupabaseAdminClient();
   switch (action.action) {
-    case "rename_game": {
-      const { error } = await client
-        .from("days")
-        .update({ initial_prompt: action.prompt })
-        .eq("date", action.date);
-      check(error);
-      break;
+    case "create_game": {
+      const { id } = await createGame(
+        action.date,
+        action.prompt,
+        action.drawing,
+        playerId,
+      );
+      return { ok: true, id };
     }
-    case "set_game_status":
-      await setGameStatus(action.date, action.status);
+    case "rename_game":
+      await renameGame(action.gameId, action.prompt);
       break;
-    // Deletes cascade: a game takes its drawings and guesses with it, and a
-    // node takes every branch below it. A deleted player's nodes stay, unowned.
-    case "delete_game": {
-      const { error } = await client
-        .from("days")
-        .delete()
-        .eq("date", action.date);
-      check(error);
+    case "set_game_date":
+      await setGameDate(action.gameId, action.date);
       break;
-    }
+    case "pick_game":
+      await pickGame(action.gameId);
+      break;
+    case "end_game":
+      await endGame(action.gameId);
+      break;
+    case "delete_game":
+      await deleteGame(action.gameId);
+      break;
+    // A node takes every branch below it. A deleted player's nodes stay, unowned.
     case "delete_node": {
       const table = action.kind === "drawing" ? "drawings" : "guesses";
       const { error } = await client.from(table).delete().eq("id", action.id);
