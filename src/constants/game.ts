@@ -18,7 +18,8 @@ export const GUESS_SECONDS = 30;
 // and the drawing that auto-submits at zero.
 export const TURN_GRACE_SECONDS = 30;
 // Assignment weight is 1 / (1 + height) ^ exponent (spec: Assignment algorithm).
-export const HEIGHT_EXPONENT = 1.5;
+// 0.5 hands about half of turns to leaves; see `make simulate`.
+export const HEIGHT_EXPONENT = 0.5;
 
 // Fixed identities for the debug player switcher, so one person can play both sides.
 export const DEBUG_PLAYERS = {
