@@ -58,6 +58,7 @@ Everything goes through `make`; there are no `npm run` scripts. Run `make` on it
 | `make test`         | Run unit tests                                    |
 | `make test-watch`   | Run unit tests in watch mode                      |
 | `make check`        | Run everything CI runs                            |
+| `make simulate`     | Play fake days to tune the assignment exponent    |
 | `make clean`        | Remove build output and `node_modules`            |
 
 Database targets are listed under [Database](#database).
