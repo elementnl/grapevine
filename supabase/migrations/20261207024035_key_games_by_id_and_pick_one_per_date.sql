@@ -174,7 +174,17 @@ begin
   end if;
 
   if game.date = today then
-    update public.days set status = 'scheduled' where status = 'live';
+    -- A game still live from an earlier date is one the rollover hasn't
+    -- reached yet. End it the way the rollover would; pausing it would leave
+    -- an unfinished past game, which the next rollover deletes.
+    update public.days
+      set status = 'frozen', frozen_at = now(), picked = false
+      where status = 'live'
+        and date < today;
+    update public.days
+      set status = 'scheduled'
+      where status = 'live'
+        and date = today;
   end if;
 
   update public.days
