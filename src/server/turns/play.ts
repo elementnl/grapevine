@@ -249,11 +249,6 @@ export async function submitTurn(
   playerId: string,
   submission: TurnSubmission,
 ): Promise<{ ok: true }> {
-  const day = await getLiveDay();
-  if (!day) {
-    throw new GameError("There is no game in progress.", 409, "day_closed");
-  }
-
   const client = getSupabaseAdminClient();
   const { data: row, error } = await client
     .from("assignments")
@@ -266,7 +261,16 @@ export async function submitTurn(
   if (!row) {
     throw new GameError("That turn doesn't exist.", 404, "not_found");
   }
-  if (row.day_id !== day.id) {
+
+  // The turn's own day, not today's: a turn handed out just before midnight
+  // can still be submitted after its day freezes, until the turn expires.
+  const { data: day, error: dayError } = await client
+    .from("days")
+    .select("id, date, status")
+    .eq("id", row.day_id)
+    .maybeSingle();
+  check(dayError);
+  if (!day || day.status === "scheduled") {
     throw new GameError("That game has ended.", 409, "day_closed");
   }
   if (row.outcome !== null) {

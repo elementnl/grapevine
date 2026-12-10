@@ -6,11 +6,11 @@ import { type FormEvent, useState } from "react";
 import { postDebug } from "@/components/debug-api";
 
 type PromptEditorProps = {
-  date: string;
+  gameId: string;
   prompt: string;
 };
 
-export function PromptEditor({ date, prompt }: PromptEditorProps) {
+export function PromptEditor({ gameId, prompt }: PromptEditorProps) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(prompt);
@@ -24,7 +24,7 @@ export function PromptEditor({ date, prompt }: PromptEditorProps) {
     try {
       await postDebug("/api/debug/admin", {
         action: "rename_game",
-        date,
+        gameId,
         prompt: value,
       });
       setEditing(false);

@@ -1,15 +1,16 @@
-// Posts to a debug endpoint and turns an error response into a readable Error.
+// Posts to a debug endpoint, returns its JSON body, and turns an error
+// response into a readable Error.
 export async function postDebug(
   url: string,
   payload: Record<string, unknown>,
-): Promise<void> {
+): Promise<unknown> {
   const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
   });
   if (response.ok) {
-    return;
+    return response.json().catch(() => null);
   }
 
   let message = `The request failed (HTTP ${response.status}).`;

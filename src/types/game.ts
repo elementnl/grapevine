@@ -46,6 +46,7 @@ export type TurnSubmission =
   { kind: "guess"; text: string } | { kind: "draw"; drawing: DrawingData };
 
 export type GameChain = {
+  id: string;
   date: string;
   prompt: string;
   status: GameStatus;
