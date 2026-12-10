@@ -1,5 +1,9 @@
 export const DRAWING_SIZE = 512;
 export const MAX_DRAWING_POINTS = 20_000;
+// Points closer than this (logical pixels) to the line through their
+// neighbours are dropped before a drawing is stored. Strokes are replayed as
+// smoothed curves, so half a pixel is invisible at any brush size.
+export const STROKE_THINNING_TOLERANCE = 0.5;
 
 // Strokes store a palette index, so existing colours must never be reordered.
 export const DRAWING_COLORS = [
