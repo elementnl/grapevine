@@ -5,6 +5,7 @@ import { TreeCanvas } from "@/components/TreeCanvas";
 import { layoutTree } from "@/components/tree-layout";
 import { isGameId } from "@/server/admin/admin-validation";
 import { getAdminUser } from "@/server/auth/admin";
+import { today } from "@/server/days/calendar";
 import { getGame, getLatestFrozenGame } from "@/server/turns/turns";
 
 // Players only ever see a finished tree; today's grows out of sight. Admins
@@ -14,10 +15,14 @@ async function findGame(gameId: string | string[] | undefined) {
     return getLatestFrozenGame();
   }
   const game = await getGame(gameId);
-  if (game?.status === "frozen" || (game && (await getAdminUser()))) {
+  if (!game) {
+    return null;
+  }
+  // A game ended by hand today is frozen too, but its date isn't over.
+  if (game.status === "frozen" && game.date < today()) {
     return game;
   }
-  return null;
+  return (await getAdminUser()) ? game : null;
 }
 
 async function Tree({
