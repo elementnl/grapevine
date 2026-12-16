@@ -117,7 +117,8 @@ export type Database = {
           parent_guess_id: number | null;
           player_id: string | null;
           status: string;
-          strokes: NonNullable<Json>;
+          strokes: Json | null;
+          strokes_packed: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -130,7 +131,8 @@ export type Database = {
           parent_guess_id?: number | null;
           player_id?: string | null;
           status?: string;
-          strokes: NonNullable<Json>;
+          strokes?: Json | null;
+          strokes_packed?: string | null;
         };
         Update: {
           created_at?: string;
@@ -142,7 +144,8 @@ export type Database = {
           parent_guess_id?: number | null;
           player_id?: string | null;
           status?: string;
-          strokes?: NonNullable<Json>;
+          strokes?: Json | null;
+          strokes_packed?: string | null;
         };
         Relationships: [
           {

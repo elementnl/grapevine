@@ -8,7 +8,6 @@ import {
   MAX_DRAWING_POINTS,
   MIN_BRUSH_WIDTH,
 } from "@/constants/drawing";
-import type { Json } from "@/types/database";
 import type { DrawingData } from "@/types/drawing";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -105,19 +104,4 @@ export function isDrawingData(value: unknown): value is DrawingData {
   }
 
   return value.strokes.length > 0;
-}
-
-// Copies only the known fields, so extra keys in a request never reach the database.
-export function drawingToJson(drawing: DrawingData): NonNullable<Json> {
-  return {
-    v: 1,
-    strokes: drawing.strokes.map(({ erase, pts, w, c, fill, size }) => ({
-      erase,
-      pts,
-      w,
-      ...(c === undefined ? {} : { c }),
-      ...(fill ? { fill } : {}),
-      ...(size === undefined ? {} : { size }),
-    })),
-  };
 }

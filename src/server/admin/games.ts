@@ -1,7 +1,7 @@
 import "server-only";
 
 import { today } from "@/server/days/calendar";
-import { drawingToJson } from "@/server/drawings/validation";
+import { packDrawing } from "@/server/drawings/storage";
 import { GameError } from "@/server/shared/error";
 import { getSupabaseAdminClient } from "@/server/shared/supabase";
 import type { DrawingData } from "@/types/drawing";
@@ -55,7 +55,7 @@ export async function createGame(
     // The starter belongs to whoever drew it, so they aren't asked to guess it.
     player_id: playerId,
     status: "visible",
-    strokes: drawingToJson(drawing),
+    strokes_packed: packDrawing(drawing),
   });
   if (starterError) {
     await client.from("days").delete().eq("id", game!.id);

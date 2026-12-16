@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { drawingToJson, isDrawingData } from "@/server/drawings/validation";
+import { packDrawing, unpackDrawing } from "@/server/drawings/storage";
+import { isDrawingData } from "@/server/drawings/validation";
 import type { Stroke } from "@/types/drawing";
 
 const validDrawing = {
@@ -93,14 +94,12 @@ describe("drawing validation", () => {
         strokes: [{ ...customWidth, size: 0.5 }],
       }),
     ).toBe(false);
-    expect(drawingToJson({ v: 1, strokes: [customWidth] })).toEqual({
-      v: 1,
-      strokes: [
-        {
-          ...customWidth,
-        },
-      ],
-    });
+    expect(
+      unpackDrawing({
+        strokes: null,
+        strokes_packed: packDrawing({ v: 1, strokes: [customWidth] }),
+      }),
+    ).toEqual({ v: 1, strokes: [customWidth] });
   });
 
   it("rejects unknown colours and malformed fills", () => {

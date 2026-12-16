@@ -4,7 +4,7 @@ import { connection } from "next/server";
 
 import { KEPT_PAST_DAYS } from "@/constants/game";
 import { today } from "@/server/days/calendar";
-import { isDrawingData } from "@/server/drawings/validation";
+import { unpackDrawing } from "@/server/drawings/storage";
 import { getSupabaseAdminClient } from "@/server/shared/supabase";
 import { foldClusters } from "@/server/turns/clustering";
 import type { ChainNode, GameChain, GameStatus } from "@/types/game";
@@ -98,7 +98,7 @@ export async function getGameNodes(gameId: string): Promise<ChainNode[]> {
   const [drawings, guesses] = await Promise.all([
     client
       .from("drawings")
-      .select("id, parent_guess_id, depth, player_id, strokes")
+      .select("id, parent_guess_id, depth, player_id, strokes, strokes_packed")
       .eq("day_id", gameId)
       .eq("status", "visible"),
     client
@@ -116,7 +116,8 @@ export async function getGameNodes(gameId: string): Promise<ChainNode[]> {
 
   const nodes: ChainNode[] = [];
   for (const row of drawings.data) {
-    if (!isDrawingData(row.strokes)) {
+    const drawing = unpackDrawing(row);
+    if (!drawing) {
       console.error(`Skipping drawing ${row.id} with invalid strokes.`);
       continue;
     }
@@ -126,7 +127,7 @@ export async function getGameNodes(gameId: string): Promise<ChainNode[]> {
       parentId: row.parent_guess_id,
       depth: row.depth,
       playerId: row.player_id,
-      drawing: row.strokes,
+      drawing,
     });
   }
   const clusters = foldClusters(
