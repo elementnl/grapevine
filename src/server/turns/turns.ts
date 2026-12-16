@@ -2,6 +2,8 @@ import "server-only";
 
 import { connection } from "next/server";
 
+import { KEPT_PAST_DAYS } from "@/constants/game";
+import { today } from "@/server/days/calendar";
 import { isDrawingData } from "@/server/drawings/validation";
 import { getSupabaseAdminClient } from "@/server/shared/supabase";
 import { foldClusters } from "@/server/turns/clustering";
@@ -14,7 +16,7 @@ export type GameDay = {
   status: GameStatus;
 };
 
-export async function getLiveDay(): Promise<GameDay | null> {
+async function readLiveDay(): Promise<GameDay | null> {
   const { data, error } = await getSupabaseAdminClient()
     .from("days")
     .select("id, date, initial_prompt")
@@ -34,11 +36,46 @@ export async function getLiveDay(): Promise<GameDay | null> {
     : null;
 }
 
+async function rollOverDays(date: string): Promise<void> {
+  const { error } = await getSupabaseAdminClient().rpc("roll_over_days", {
+    today: date,
+    kept_past_days: KEPT_PAST_DAYS,
+  });
+
+  // PGRST202: the function isn't there yet. Code and migrations deploy
+  // together, so for a minute after a merge the game runs without rollover.
+  if (error?.code === "PGRST202") {
+    console.error(`Day rollover skipped: ${error.message}`);
+    return;
+  }
+  if (error) {
+    throw new Error(`Supabase request failed: ${error.message}`);
+  }
+}
+
+// Today's game, rolling the days over first if midnight has passed since the
+// live day opened. Rollover is idempotent, so a day with nothing scheduled
+// just asks again on each request.
+export async function getLiveDay(): Promise<GameDay | null> {
+  await connection();
+  const date = today();
+  const live = await readLiveDay();
+  if (live && live.date >= date) {
+    return live;
+  }
+  await rollOverDays(date);
+  return readLiveDay();
+}
+
+// The game that was live at the last midnight. A game ended by hand today
+// stays hidden until then, like the rest of today.
 async function getLatestFrozenDay(): Promise<GameDay | null> {
   const { data, error } = await getSupabaseAdminClient()
     .from("days")
     .select("id, date, initial_prompt")
     .eq("status", "frozen")
+    .lt("date", today())
+    .order("date", { ascending: false })
     .order("frozen_at", { ascending: false, nullsFirst: false })
     .limit(1)
     .maybeSingle();
@@ -56,18 +93,18 @@ async function getLatestFrozenDay(): Promise<GameDay | null> {
     : null;
 }
 
-export async function getDayNodes(date: string): Promise<ChainNode[]> {
+export async function getGameNodes(gameId: string): Promise<ChainNode[]> {
   const client = getSupabaseAdminClient();
   const [drawings, guesses] = await Promise.all([
     client
       .from("drawings")
       .select("id, parent_guess_id, depth, player_id, strokes")
-      .eq("day", date)
+      .eq("day_id", gameId)
       .eq("status", "visible"),
     client
       .from("guesses")
       .select("id, drawing_id, depth, player_id, text, cluster_id")
-      .eq("day", date),
+      .eq("day_id", gameId),
   ]);
 
   if (drawings.error) {
@@ -110,24 +147,24 @@ export async function getDayNodes(date: string): Promise<ChainNode[]> {
   return nodes;
 }
 
-// Every node of the live game, or of the most recently finished one once it's frozen.
-export async function getLatestGame(): Promise<GameChain | null> {
-  // The tree changes with every turn, so it must never be prerendered.
-  await connection();
-  const day = (await getLiveDay()) ?? (await getLatestFrozenDay());
+// The most recently finished game: yesterday's tree, once today has started.
+export async function getLatestFrozenGame(): Promise<GameChain | null> {
+  // Reading the live day first rolls the days over if midnight has passed.
+  await getLiveDay();
+  const day = await getLatestFrozenDay();
   if (!day) {
     return null;
   }
-  return { ...day, nodes: await getDayNodes(day.date) };
+  return { ...day, nodes: await getGameNodes(day.id) };
 }
 
 // One specific game, in any state, for the debug tools and shared tree links.
-export async function getGame(date: string): Promise<GameChain | null> {
+export async function getGame(gameId: string): Promise<GameChain | null> {
   await connection();
   const { data, error } = await getSupabaseAdminClient()
     .from("days")
-    .select("date, initial_prompt, status")
-    .eq("date", date)
+    .select("id, date, initial_prompt, status")
+    .eq("id", gameId)
     .maybeSingle();
 
   if (error) {
@@ -137,10 +174,11 @@ export async function getGame(date: string): Promise<GameChain | null> {
     return null;
   }
   return {
+    id: data.id,
     date: data.date,
     prompt: data.initial_prompt,
     // days.status is text with a check constraint, so it is always a GameStatus.
     status: data.status as GameStatus,
-    nodes: await getDayNodes(data.date),
+    nodes: await getGameNodes(data.id),
   };
 }

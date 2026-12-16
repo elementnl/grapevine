@@ -4,23 +4,32 @@ import { notFound } from "next/navigation";
 
 import { ActionButton } from "@/components/ActionButton";
 import { DrawingView } from "@/components/DrawingView";
-import { GameStatusActions } from "@/components/GameStatusActions";
+import { GameActions } from "@/components/GameActions";
 import { PromptEditor } from "@/components/PromptEditor";
 import { StatusBadge } from "@/components/StatusBadge";
 import { playerLabel } from "@/components/player-label";
+import { listGames } from "@/server/admin/admin";
+import { isGameId } from "@/server/admin/admin-validation";
 import { requireAdmin } from "@/server/auth/admin";
-import { isGameDate } from "@/server/days/setup-validation";
+import { today } from "@/server/days/calendar";
 import { getGame } from "@/server/turns/turns";
 
 async function GameDetail({
   params,
 }: {
-  params: PageProps<"/debug/games/[date]">["params"];
+  params: PageProps<"/debug/games/[id]">["params"];
 }) {
-  const { date } = await params;
+  const { id } = await params;
   await requireAdmin();
-  const game = isGameDate(date) ? await getGame(date) : null;
-  if (!game) {
+  if (!isGameId(id)) {
+    notFound();
+  }
+  // ponytail: the summary comes from the full list; fine at debug-page scale.
+  const [game, summary] = await Promise.all([
+    getGame(id),
+    listGames().then((games) => games.find((each) => each.id === id)),
+  ]);
+  if (!game || !summary) {
     notFound();
   }
 
@@ -39,15 +48,19 @@ async function GameDetail({
       </Link>
 
       <header className="flex flex-col gap-3">
-        <PromptEditor date={game.date} prompt={game.prompt} />
+        <PromptEditor gameId={game.id} prompt={game.prompt} />
         <div className="flex flex-wrap items-center gap-3 text-ink-muted">
-          <StatusBadge status={game.status} />
+          <StatusBadge
+            picked={summary.picked}
+            played={summary.played}
+            status={game.status}
+          />
           <span>{game.date}</span>
         </div>
         <div className="flex flex-wrap items-start gap-2">
           <Link
             className="btn btn-primary px-3 py-1 text-base"
-            href={`/tree?date=${game.date}`}
+            href={`/tree?game=${game.id}`}
           >
             See the tree
           </Link>
@@ -56,11 +69,7 @@ async function GameDetail({
               Play
             </Link>
           )}
-          <GameStatusActions
-            afterDelete="/debug"
-            date={game.date}
-            status={game.status}
-          />
+          <GameActions afterDelete="/debug" game={summary} today={today()} />
         </div>
       </header>
 
@@ -140,7 +149,7 @@ async function GameDetail({
   );
 }
 
-export default function GamePage({ params }: PageProps<"/debug/games/[date]">) {
+export default function GamePage({ params }: PageProps<"/debug/games/[id]">) {
   return (
     <Suspense fallback={<p className="font-hand text-ink-muted">Loading…</p>}>
       <GameDetail params={params} />

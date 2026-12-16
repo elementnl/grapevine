@@ -10,6 +10,13 @@ export const PLAYER_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 // How often the waiting screen checks whether there is something new to play.
 export const WAITING_POLL_INTERVAL_MS = 3_000;
 
+// A game day runs midnight to midnight here. A city, not a fixed offset, so
+// the reset stays at local midnight when daylight saving starts and ends.
+export const GAME_TIME_ZONE = "America/New_York";
+// Past days kept in the database once a day ends: the newest finished one,
+// for browsing. Older days are deleted with their trees.
+export const KEPT_PAST_DAYS = 1;
+
 // Turns each player gets per day. Unlimited under `make dev`, for testing.
 export const TURNS_PER_DAY = 3;
 export const DRAW_SECONDS = 90;
