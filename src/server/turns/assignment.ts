@@ -20,7 +20,7 @@ export function nodeKey(node: Pick<Candidate, "kind" | "id">): string {
   return `${node.kind}-${node.id}`;
 }
 
-// Leaves weigh 1, then 0.35, 0.19, 0.13 with the default exponent: a power
+// Leaves weigh 1, then 0.71, 0.58, 0.5 with the default exponent: a power
 // curve keeps the last few levels in play however big the tree gets.
 export function nodeWeight(
   height: number,
