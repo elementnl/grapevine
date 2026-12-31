@@ -81,6 +81,7 @@ export type Database = {
           initial_prompt: string;
           opened_at: string | null;
           picked: boolean;
+          prompt_embedding: string | null;
           status: string;
         };
         ComputedFields: never;
@@ -92,6 +93,7 @@ export type Database = {
           initial_prompt: string;
           opened_at?: string | null;
           picked?: boolean;
+          prompt_embedding?: string | null;
           status?: string;
         };
         Update: {
@@ -102,6 +104,7 @@ export type Database = {
           initial_prompt?: string;
           opened_at?: string | null;
           picked?: boolean;
+          prompt_embedding?: string | null;
           status?: string;
         };
         Relationships: [];
@@ -292,6 +295,7 @@ export type Database = {
         Args: { game_id: string; today: string };
         Returns: undefined;
       };
+      prompt_similarities: { Args: { target_day_id: string }; Returns: Json };
       roll_over_days: {
         Args: { kept_past_days: number; today: string };
         Returns: undefined;
