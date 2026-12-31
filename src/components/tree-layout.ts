@@ -27,10 +27,16 @@ export type LaidOutNode =
       text: string;
       count: number;
       aliases: string[];
+      // How far the branch had drifted from the prompt by its last guess:
+      // similarity to the prompt, set on that guess only.
+      endSimilarity: number | null;
     };
 
 export type LaidOutEdge = {
   key: string;
+  // Keys of the nodes it joins.
+  from: string;
+  to: string;
   x1: number;
   y1: number;
   x2: number;
@@ -51,6 +57,10 @@ type TreeNode = {
   children: TreeNode[];
   subtreeWidth: number;
 };
+
+export function nodeKey(node: Pick<ChainNode, "kind" | "id">): string {
+  return `${node.kind}-${node.id}`;
+}
 
 function nodeSize(node: TreeNode) {
   return TREE_NODE_SIZE[node.kind];
@@ -88,8 +98,13 @@ export function layoutTree(prompt: string, nodes: ChainNode[]): TreeLayout {
     subtreeWidth: 0,
     children: (byParent.get(key) ?? [])
       .sort((a, b) => a.id - b.id)
-      .map((child) => build(`${child.kind}-${child.id}`, child.kind, child)),
+      .map((child) => build(nodeKey(child), child.kind, child)),
   });
+
+  const hasLaterGuess = (node: TreeNode): boolean =>
+    node.children.some(
+      (child) => child.kind === "guess" || hasLaterGuess(child),
+    );
 
   const root = build("prompt", "prompt", null);
   measure(root);
@@ -125,6 +140,9 @@ export function layoutTree(prompt: string, nodes: ChainNode[]): TreeLayout {
         text: node.source.text,
         count: node.source.count,
         aliases: node.source.aliases,
+        endSimilarity: hasLaterGuess(node)
+          ? null
+          : (node.source.promptSimilarity ?? null),
       });
     }
 
@@ -139,6 +157,8 @@ export function layoutTree(prompt: string, nodes: ChainNode[]): TreeLayout {
       const childX = childLeft + (child.subtreeWidth - childSize.width) / 2;
       edges.push({
         key: `${node.key}->${child.key}`,
+        from: node.key,
+        to: child.key,
         x1: x + size.width / 2,
         y1: top + size.height + 8,
         x2: childX + childSize.width / 2,

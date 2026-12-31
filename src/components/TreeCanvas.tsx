@@ -15,15 +15,17 @@ import { useDrawingImage } from "@/components/DrawingView";
 import { roughArrow, roughRect } from "@/components/sketch";
 import {
   type LaidOutNode,
+  nodeKey,
   TREE_NODE_SIZE,
   type TreeLayout,
 } from "@/components/tree-layout";
-import type { GameStatus } from "@/types/game";
+import type { Drift, GameStatus } from "@/types/game";
 
 type TreeCanvasProps = {
   layout: TreeLayout;
   date: string;
   status: GameStatus;
+  drift?: Drift | null;
 };
 
 type View = { x: number; y: number; scale: number };
@@ -32,6 +34,8 @@ const MIN_SCALE = 0.2;
 const MAX_SCALE = 3;
 const ZOOM_STEP = 1.2;
 const PAN_STEP = 80;
+// Showing the winning chain zooms in at least this far, so it can be read.
+const CHAIN_MIN_SCALE = 0.6;
 const TOP_INSET = 96;
 const SIDE_INSET = 32;
 const DOT_SPACING = 22;
@@ -44,6 +48,20 @@ const STATUS_LABEL: Record<GameStatus, string> = {
 
 const clampScale = (scale: number) =>
   Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+
+function driftLabel(similarity: number): string {
+  const drifted = Math.round((1 - similarity) * 100);
+  return drifted <= 0 ? "spot on" : `drifted ${drifted}%`;
+}
+
+function driftHeadline({ recovered, guessCount }: Drift): string {
+  if (!recovered) {
+    return "Nobody got back to the secret prompt.";
+  }
+  return guessCount === 1
+    ? "Someone got the secret prompt on the very first guess!"
+    : `Someone got back to the secret prompt, ${guessCount} guesses in!`;
+}
 
 function PromptNode({
   node,
@@ -122,6 +140,10 @@ function GuessNode({
   node: Extract<LaidOutNode, { kind: "guess" }>;
 }) {
   const { width, height } = TREE_NODE_SIZE.guess;
+  const subtext = [
+    ...(node.endSimilarity === null ? [] : [driftLabel(node.endSimilarity)]),
+    ...node.aliases,
+  ];
   return (
     <foreignObject height={height} width={width} x={node.x} y={node.y}>
       <div className="flex h-full flex-col items-center justify-center gap-0.5 px-2 text-center">
@@ -133,9 +155,9 @@ function GuessNode({
             </span>
           )}
         </p>
-        {node.aliases.length > 0 && (
+        {subtext.length > 0 && (
           <p className="w-full truncate text-sm text-ink-muted">
-            {node.aliases.join(" · ")}
+            {subtext.join(" · ")}
           </p>
         )}
       </div>
@@ -143,12 +165,16 @@ function GuessNode({
   );
 }
 
-export function TreeCanvas({ layout, date, status }: TreeCanvasProps) {
+export function TreeCanvas({ layout, date, status, drift }: TreeCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pinchRef = useRef<{ distance: number; view: View } | null>(null);
   const [view, setView] = useState<View>({ x: 0, y: TOP_INSET, scale: 1 });
   const [dragging, setDragging] = useState(false);
+  const [showChain, setShowChain] = useState(false);
+  const chainKeys = new Set(
+    showChain && drift ? ["prompt", ...drift.chain.map(nodeKey)] : [],
+  );
 
   // Fit the tree's width to the screen, starting at the prompt.
   const fit = useCallback(() => {
@@ -185,6 +211,28 @@ export function TreeCanvas({ layout, date, status }: TreeCanvasProps) {
     if (container) {
       zoomAt(factor, container.clientWidth / 2, container.clientHeight / 2);
     }
+  };
+
+  // Lights up the chain and brings the guess it ends on to the middle.
+  const toggleChain = () => {
+    setShowChain(!showChain);
+    const container = containerRef.current;
+    const last = drift?.chain.at(-1);
+    const target = layout.nodes.find(
+      (node) => last && node.key === nodeKey(last),
+    );
+    if (showChain || !container || !target) {
+      return;
+    }
+    const size = TREE_NODE_SIZE[target.kind];
+    setView((current) => {
+      const scale = Math.max(current.scale, CHAIN_MIN_SCALE);
+      return {
+        x: container.clientWidth / 2 - (target.x + size.width / 2) * scale,
+        y: container.clientHeight / 2 - (target.y + size.height / 2) * scale,
+        scale,
+      };
+    });
   };
 
   // Trackpad and wheel: pinch (ctrl) zooms, scrolling pans, like Excalidraw.
@@ -345,8 +393,16 @@ export function TreeCanvas({ layout, date, status }: TreeCanvasProps) {
           >
             {layout.edges.map((edge) => (
               <path
+                className={
+                  chainKeys.has(edge.from) && chainKeys.has(edge.to)
+                    ? "stroke-grape"
+                    : undefined
+                }
                 d={roughArrow(edge.x1, edge.y1, edge.x2, edge.y2, edge.key)}
                 key={edge.key}
+                strokeWidth={
+                  chainKeys.has(edge.from) && chainKeys.has(edge.to) ? 5 : 2
+                }
               />
             ))}
           </g>
@@ -407,6 +463,29 @@ export function TreeCanvas({ layout, date, status }: TreeCanvasProps) {
         </button>
       </div>
 
+      {drift && (
+        <aside
+          aria-label="Did anyone get it?"
+          className="sketch-alt absolute inset-x-4 bottom-20 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 px-5 py-3 sm:bottom-4 sm:left-auto sm:max-w-md"
+        >
+          <p className="font-hand text-lg leading-snug font-bold">
+            {driftHeadline(drift)}
+          </p>
+          <button
+            aria-pressed={showChain}
+            className="btn px-3 py-0.5 text-base"
+            onClick={toggleChain}
+            type="button"
+          >
+            {showChain
+              ? "Hide the chain"
+              : drift.recovered
+                ? "Show the chain"
+                : "Show the closest"}
+          </button>
+        </aside>
+      )}
+
       <ol className="sr-only">
         {layout.nodes.map((node) => (
           <li key={node.key}>
@@ -422,7 +501,11 @@ export function TreeCanvas({ layout, date, status }: TreeCanvasProps) {
                             : ""
                         }`
                       : ""
-                  }`}
+                  }${
+                    node.endSimilarity === null
+                      ? ""
+                      : `, ${driftLabel(node.endSimilarity)}`
+                  }${chainKeys.has(node.key) ? " (on the shown chain)" : ""}`}
           </li>
         ))}
       </ol>

@@ -50,6 +50,7 @@ async function Tree({
   return (
     <TreeCanvas
       date={game.date}
+      drift={game.drift}
       layout={layoutTree(game.prompt, game.nodes)}
       status={game.status}
     />

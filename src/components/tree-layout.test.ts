@@ -60,6 +60,22 @@ describe("layoutTree", () => {
     );
   });
 
+  it("scores a branch on its last guess only", () => {
+    const scored = (node: ChainNode) => ({ ...node, promptSimilarity: 0.5 });
+    const layout = layoutTree("a cat", [
+      starter,
+      scored(guess(1, 1)),
+      { ...starter, id: 2, parentId: 1 },
+      scored(guess(2, 2)),
+      { ...starter, id: 3, parentId: 2 },
+    ]);
+    expect(
+      layout.nodes.flatMap((node) =>
+        node.kind === "guess" ? [node.endSimilarity] : [],
+      ),
+    ).toEqual([null, 0.5]);
+  });
+
   it("leaves out nodes whose parent isn't shown", () => {
     const layout = layoutTree("a cat", [starter, guess(1, 99)]);
     expect(layout.nodes.map((node) => node.kind)).toEqual([

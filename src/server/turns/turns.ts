@@ -7,6 +7,7 @@ import { today } from "@/server/days/calendar";
 import { unpackDrawing } from "@/server/drawings/storage";
 import { getSupabaseAdminClient } from "@/server/shared/supabase";
 import { foldClusters } from "@/server/turns/clustering";
+import { measureDrift } from "@/server/turns/drift";
 import type { ChainNode, GameChain, GameStatus } from "@/types/game";
 
 export type GameDay = {
@@ -148,6 +149,12 @@ export async function getGameNodes(gameId: string): Promise<ChainNode[]> {
   return nodes;
 }
 
+async function withDrift(game: GameChain): Promise<GameChain> {
+  return game.status === "frozen"
+    ? { ...game, ...(await measureDrift(game)) }
+    : game;
+}
+
 // The most recently finished game: yesterday's tree, once today has started.
 export async function getLatestFrozenGame(): Promise<GameChain | null> {
   // Reading the live day first rolls the days over if midnight has passed.
@@ -156,7 +163,7 @@ export async function getLatestFrozenGame(): Promise<GameChain | null> {
   if (!day) {
     return null;
   }
-  return { ...day, nodes: await getGameNodes(day.id) };
+  return withDrift({ ...day, nodes: await getGameNodes(day.id) });
 }
 
 // One specific game, in any state, for the debug tools and shared tree links.
@@ -174,12 +181,12 @@ export async function getGame(gameId: string): Promise<GameChain | null> {
   if (!data) {
     return null;
   }
-  return {
+  return withDrift({
     id: data.id,
     date: data.date,
     prompt: data.initial_prompt,
     // days.status is text with a check constraint, so it is always a GameStatus.
     status: data.status as GameStatus,
     nodes: await getGameNodes(data.id),
-  };
+  });
 }

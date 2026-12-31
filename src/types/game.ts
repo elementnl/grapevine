@@ -21,6 +21,9 @@ export type ChainNode =
       text: string;
       count: number;
       aliases: string[];
+      // Cosine similarity to the secret prompt, in a finished game. Null when
+      // it couldn't be measured.
+      promptSimilarity?: number | null;
     };
 
 // What the play page shows. `turnsLeft` is null when turns are unlimited (local dev).
@@ -51,6 +54,18 @@ export type GameChain = {
   prompt: string;
   status: GameStatus;
   nodes: ChainNode[];
+  // Finished games only, and only if some guess could be measured.
+  drift?: Drift | null;
+};
+
+// How close the tree came to the secret prompt.
+export type Drift = {
+  // Whether any branch got back to the prompt.
+  recovered: boolean;
+  // The guess that got there, or the closest one, with every node above it,
+  // starter drawing first.
+  chain: Array<Pick<ChainNode, "kind" | "id">>;
+  guessCount: number;
 };
 
 export type GameStatus = "scheduled" | "live" | "frozen";
