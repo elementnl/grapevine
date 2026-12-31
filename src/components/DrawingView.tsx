@@ -9,7 +9,7 @@ const subscribe = () => () => {};
 
 // Drawings are painted in the browser (fills need real pixels), so the server
 // renders an empty frame and the image appears once the page hydrates.
-export function useDrawingImage(drawing: DrawingData): string | null {
+function useDrawingImage(drawing: DrawingData): string | null {
   const isClient = useSyncExternalStore(
     subscribe,
     () => true,

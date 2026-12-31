@@ -8,7 +8,8 @@ export type ChainNode =
       parentId: number | null;
       depth: number;
       playerId: string | null;
-      drawing: DrawingData;
+      // Where the browser loads the picture; strokes stay on the server.
+      imageUrl: string;
     }
   | {
       kind: "guess";

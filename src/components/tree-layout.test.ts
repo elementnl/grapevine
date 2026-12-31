@@ -3,18 +3,13 @@ import { describe, expect, it } from "vitest";
 import { TREE_NODE_SIZE, layoutTree } from "@/components/tree-layout";
 import type { ChainNode } from "@/types/game";
 
-const drawing = {
-  v: 1 as const,
-  strokes: [{ erase: false, pts: [1, 1, 0], w: 1 }],
-};
-
 const starter: ChainNode = {
   kind: "drawing",
   id: 1,
   parentId: null,
   depth: 1,
   playerId: "a",
-  drawing,
+  imageUrl: "/api/drawings/1/key",
 };
 
 function guess(id: number, parentId: number): ChainNode {

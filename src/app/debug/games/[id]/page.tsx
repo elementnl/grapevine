@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import { ActionButton } from "@/components/ActionButton";
-import { DrawingView } from "@/components/DrawingView";
 import { GameActions } from "@/components/GameActions";
 import { PromptEditor } from "@/components/PromptEditor";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -92,9 +91,12 @@ async function GameDetail({
                 <div className="min-w-0 flex-1">
                   {node.kind === "drawing" ? (
                     <div className="w-32">
-                      <DrawingView
-                        drawing={node.drawing}
-                        label={`Drawing ${index + 1}`}
+                      {/* eslint-disable-next-line @next/next/no-img-element -- already a small, cached image */}
+                      <img
+                        alt={`Drawing ${index + 1}`}
+                        className="sketch aspect-square w-full"
+                        loading="lazy"
+                        src={node.imageUrl}
                       />
                     </div>
                   ) : (
