@@ -3,11 +3,7 @@ import { describe, expect, it } from "vitest";
 import { scoreGuesses, summarizeDrift } from "@/server/turns/drift";
 import type { ChainNode } from "@/types/game";
 
-const strokes = {
-  v: 1 as const,
-  strokes: [{ erase: false, pts: [1, 1, 0], w: 1 }],
-};
-
+// Drift only looks at a drawing's place in the tree, not its picture.
 function drawing(id: number, parentId: number | null): ChainNode {
   return {
     kind: "drawing",
@@ -15,8 +11,7 @@ function drawing(id: number, parentId: number | null): ChainNode {
     parentId,
     depth: 0,
     playerId: null,
-    drawing: strokes,
-  };
+  } as ChainNode;
 }
 
 function guess(
