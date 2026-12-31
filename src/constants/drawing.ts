@@ -1,4 +1,9 @@
 export const DRAWING_SIZE = 512;
+// Drawings shown as images: lossy WebP at DRAWING_SIZE, a few KB each.
+export const DRAWING_IMAGE_QUALITY = 90;
+// Drawings never change, but they can be deleted, so caches let go in time.
+export const DRAWING_IMAGE_BROWSER_CACHE_SECONDS = 60 * 60;
+export const DRAWING_IMAGE_CDN_CACHE_SECONDS = 60 * 60 * 24;
 export const MAX_DRAWING_POINTS = 20_000;
 // Points closer than this (logical pixels) to the line through their
 // neighbours are dropped before a drawing is stored. Strokes are replayed as

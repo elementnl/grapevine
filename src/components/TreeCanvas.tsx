@@ -11,7 +11,6 @@ import {
   useState,
 } from "react";
 
-import { useDrawingImage } from "@/components/DrawingView";
 import { roughArrow, roughRect } from "@/components/sketch";
 import {
   type LaidOutNode,
@@ -35,6 +34,8 @@ const PAN_STEP = 80;
 const TOP_INSET = 96;
 const SIDE_INSET = 32;
 const DOT_SPACING = 22;
+// Drawings load this many pixels before they scroll into view.
+const LOAD_MARGIN = 300;
 
 const STATUS_LABEL: Record<GameStatus, string> = {
   scheduled: "Not started",
@@ -86,21 +87,40 @@ function PromptNode({
   );
 }
 
+// Whether any part of a drawing is on screen, or close enough that a small pan
+// would show it.
+function isNearScreen(
+  node: LaidOutNode,
+  view: View,
+  screen: { width: number; height: number },
+): boolean {
+  const { width, height } = TREE_NODE_SIZE[node.kind];
+  const left = view.x + node.x * view.scale;
+  const top = view.y + node.y * view.scale;
+  return (
+    left < screen.width + LOAD_MARGIN &&
+    left + width * view.scale > -LOAD_MARGIN &&
+    top < screen.height + LOAD_MARGIN &&
+    top + height * view.scale > -LOAD_MARGIN
+  );
+}
+
 function DrawingNode({
   node,
+  showImage,
 }: {
   node: Extract<LaidOutNode, { kind: "drawing" }>;
+  showImage: boolean;
 }) {
   const { width, height } = TREE_NODE_SIZE.drawing;
-  const src = useDrawingImage(node.drawing);
   return (
     <g transform={`translate(${node.x} ${node.y})`}>
       <rect fill="white" height={height} width={width} />
-      {src && (
+      {showImage && (
         <image
           aria-label={`Drawing ${node.index}`}
           height={height}
-          href={src}
+          href={node.imageUrl}
           role="img"
           width={width}
         />
@@ -145,6 +165,8 @@ function GuessNode({
 
 export function TreeCanvas({ layout, date, status }: TreeCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // Zero until measured, so nothing loads before the first fit.
+  const [screen, setScreen] = useState({ width: 0, height: 0 });
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const pinchRef = useRef<{ distance: number; view: View } | null>(null);
   const [view, setView] = useState<View>({ x: 0, y: TOP_INSET, scale: 1 });
@@ -167,6 +189,21 @@ export function TreeCanvas({ layout, date, status }: TreeCanvasProps) {
   }, [layout.width]);
 
   useLayoutEffect(fit, [fit]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    const observer = new ResizeObserver(() =>
+      setScreen({
+        width: container.clientWidth,
+        height: container.clientHeight,
+      }),
+    );
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   const zoomAt = useCallback((factor: number, px: number, py: number) => {
     setView((current) => {
@@ -354,7 +391,11 @@ export function TreeCanvas({ layout, date, status }: TreeCanvasProps) {
             node.kind === "prompt" ? (
               <PromptNode key={node.key} node={node} />
             ) : node.kind === "drawing" ? (
-              <DrawingNode key={node.key} node={node} />
+              <DrawingNode
+                key={node.key}
+                node={node}
+                showImage={screen.width > 0 && isNearScreen(node, view, screen)}
+              />
             ) : (
               <GuessNode key={node.key} node={node} />
             ),

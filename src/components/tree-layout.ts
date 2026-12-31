@@ -1,4 +1,3 @@
-import type { DrawingData } from "@/types/drawing";
 import type { ChainNode } from "@/types/game";
 
 export const TREE_NODE_SIZE = {
@@ -16,7 +15,7 @@ export type LaidOutNode =
       key: string;
       x: number;
       y: number;
-      drawing: DrawingData;
+      imageUrl: string;
       index: number;
     }
   | {
@@ -113,7 +112,7 @@ export function layoutTree(prompt: string, nodes: ChainNode[]): TreeLayout {
         key: node.key,
         x,
         y: top,
-        drawing: node.source.drawing,
+        imageUrl: node.source.imageUrl,
         index: drawingIndex,
       });
     } else if (node.source?.kind === "guess") {
