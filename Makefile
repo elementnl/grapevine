@@ -3,7 +3,7 @@
 .DEFAULT_GOAL := help
 # Off the common 3000 so it doesn't fight other local projects.
 PORT ?= 7300
-.PHONY: help install dev build start lint lint-fix format format-check typecheck test test-watch check clean \
+.PHONY: help install dev build start lint lint-fix format format-check typecheck test test-watch check simulate clean \
 	db-start db-stop db-status db-reset db-up db-migration db-types db-check db-deploy \
 	db-login db-link db-prod-migrations db-query db-advisors db-repair
 
@@ -45,6 +45,9 @@ test-watch: ## Run unit tests in watch mode
 	npm exec -- vitest
 
 check: format-check lint typecheck test build ## Everything CI runs
+
+simulate: ## Play fake days in memory to tune the assignment exponent: make simulate ARGS="--players 500"
+	node --conditions=react-server --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/resolve-aliases.mjs scripts/simulate-day.ts $(ARGS)
 
 clean: ## Remove build output and dependencies
 	node -e "const fs=require('fs');for(const path of ['.next','node_modules'])fs.rmSync(path,{recursive:true,force:true});for(const path of fs.readdirSync('.'))if(path.endsWith('.tsbuildinfo'))fs.rmSync(path,{force:true})"

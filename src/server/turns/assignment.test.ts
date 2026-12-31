@@ -23,8 +23,8 @@ function node(
 describe("nodeWeight", () => {
   it("favours leaves on a power curve", () => {
     expect(nodeWeight(0)).toBe(1);
-    expect(nodeWeight(1)).toBeCloseTo(0.354, 3);
-    expect(nodeWeight(2)).toBeCloseTo(0.192, 3);
+    expect(nodeWeight(1, 1.5)).toBeCloseTo(0.354, 3);
+    expect(nodeWeight(2, 1.5)).toBeCloseTo(0.192, 3);
     expect(nodeWeight(3, 1)).toBe(0.25);
   });
 });
@@ -69,10 +69,10 @@ describe("pickWeighted", () => {
 
   it("walks the cumulative weights", () => {
     // Weights 0.125 and 1 with exponent 1.5: the first node owns the bottom 11%.
-    expect(pickWeighted(nodes, () => 0)?.id).toBe(1);
-    expect(pickWeighted(nodes, () => 0.1)?.id).toBe(1);
-    expect(pickWeighted(nodes, () => 0.12)?.id).toBe(2);
-    expect(pickWeighted(nodes, () => 0.999999)?.id).toBe(2);
+    expect(pickWeighted(nodes, () => 0, 1.5)?.id).toBe(1);
+    expect(pickWeighted(nodes, () => 0.1, 1.5)?.id).toBe(1);
+    expect(pickWeighted(nodes, () => 0.12, 1.5)?.id).toBe(2);
+    expect(pickWeighted(nodes, () => 0.999999, 1.5)?.id).toBe(2);
   });
 
   it("picks roughly in proportion to weight", () => {
@@ -83,7 +83,7 @@ describe("pickWeighted", () => {
     };
     let leaves = 0;
     for (let draw = 0; draw < 10_000; draw += 1) {
-      if (pickWeighted(nodes, random)?.id === 2) {
+      if (pickWeighted(nodes, random, 1.5)?.id === 2) {
         leaves += 1;
       }
     }
